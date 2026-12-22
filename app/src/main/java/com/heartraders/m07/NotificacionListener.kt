@@ -44,6 +44,13 @@ class NotificacionListener : NotificationListenerService() {
         val pkg = sbn.packageName ?: return
         if (pkg == packageName) return
 
+        // Filtro obligatorio por política de privacidad: solo leer apps autorizadas por el usuario
+        val leerTodas = prefs.getBoolean("leer_todas_apps", false)
+        if (!leerTodas) {
+            val appsPermitidas = prefs.getStringSet("apps_permitidas", emptySet()).orEmpty()
+            if (!appsPermitidas.contains(pkg)) return
+        }
+
         val extras = sbn.notification.extras ?: return
         val titulo = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
         val texto = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
