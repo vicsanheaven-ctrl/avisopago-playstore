@@ -1,12 +1,14 @@
 package com.heartraders.m07
 
 import android.Manifest
+import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -14,6 +16,7 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -23,21 +26,25 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONObject
-import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var badgeGlobal: TextView
     private lateinit var txtPermisoEstado: TextView
     private lateinit var btnPermiso: Button
-    private lateinit var txtLogs: TextView
-    private val testExecutor = Executors.newSingleThreadExecutor()
-    private val testClient = OkHttpClient()
+
+    // Paquetes de apps bancarias principales
+    private val bancosDisponibles = listOf(
+        "Nequi" to "com.nequi.MobileApp",
+        "Daviplata" to "com.davivienda.daviplataapp",
+        "Bancolombia" to "com.todo1.mobile",
+        "Bancolombia A la Mano" to "com.bancolombia.alamano",
+        "Davivienda" to "com.davivienda.daviviendaapp",
+        "Nu (Nubank)" to "com.nu.production",
+        "Lulo Bank" to "com.lulobank.app",
+        "Dale!" to "com.aval.dale",
+        "Banco Caja Social" to "com.bcs.app"
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,18 +59,24 @@ class MainActivity : AppCompatActivity() {
 
         val prefs = getSharedPreferences("m07_prefs", MODE_PRIVATE)
 
+        // Inicializar bancos por defecto la primera vez
+        if (!prefs.contains("apps_permitidas")) {
+            val defaults = bancosDisponibles.map { it.second }.toSet()
+            prefs.edit().putStringSet("apps_permitidas", defaults).apply()
+        }
+
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(Color.parseColor("#050507"))
+            setBackgroundColor(Color.parseColor("#0F172A"))
             isFillViewport = true
         }
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(48, 60, 48, 84)
+            setPadding(48, 56, 48, 84)
         }
         scroll.addView(root)
 
-        fun fondo(colorBg: String, colorBorde: String = "#27272A", radio: Float = 28f, grosor: Int = 2) =
+        fun fondo(colorBg: String, colorBorde: String = "#334155", radio: Float = 28f, grosor: Int = 2) =
             GradientDrawable().apply {
                 setColor(Color.parseColor(colorBg))
                 setStroke(grosor, Color.parseColor(colorBorde))
@@ -72,13 +85,13 @@ class MainActivity : AppCompatActivity() {
 
         fun tarjeta(): LinearLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = fondo("#0E0E12", "#1F1F24", 36f)
+            background = fondo("#111827", "#1F2937", 36f)
             setPadding(40, 36, 40, 36)
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
-            lp.setMargins(0, 0, 0, 28)
+            lp.setMargins(0, 0, 0, 26)
             layoutParams = lp
         }
 
@@ -102,9 +115,9 @@ class MainActivity : AppCompatActivity() {
         fun descripcion(texto: String) = TextView(this).apply {
             text = texto
             textSize = 13f
-            setTextColor(Color.parseColor("#A1A1AA"))
+            setTextColor(Color.parseColor("#94A3B8"))
             setLineSpacing(4f, 1.0f)
-            setPadding(0, 0, 0, 20)
+            setPadding(0, 0, 0, 18)
         }
 
         fun campo(hintText: String, valor: String, esPin: Boolean = false) = EditText(this).apply {
@@ -112,9 +125,9 @@ class MainActivity : AppCompatActivity() {
             setText(valor)
             textSize = 14f
             setTextColor(Color.WHITE)
-            setHintTextColor(Color.parseColor("#52525B"))
-            background = fondo("#050507", "#27272A", 24f)
-            setPadding(36, 30, 36, 30)
+            setHintTextColor(Color.parseColor("#64748B"))
+            background = fondo("#0F172A", "#334155", 22f)
+            setPadding(34, 28, 34, 28)
             if (esPin) {
                 inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
             }
@@ -122,7 +135,7 @@ class MainActivity : AppCompatActivity() {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
-            lp.setMargins(0, 4, 0, 18)
+            lp.setMargins(0, 4, 0, 16)
             layoutParams = lp
         }
 
@@ -131,26 +144,26 @@ class MainActivity : AppCompatActivity() {
             isAllCaps = false
             textSize = 14f
             setTypeface(null, Typeface.BOLD)
-            background = fondo("#10B981", "#10B981", 24f, 0)
-            setTextColor(Color.parseColor("#050507"))
-            setPadding(24, 28, 24, 28)
+            background = fondo("#10B981", "#10B981", 22f, 0)
+            setTextColor(Color.parseColor("#052E16"))
+            setPadding(24, 26, 24, 26)
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
-            lp.setMargins(0, 4, 0, 14)
+            lp.setMargins(0, 4, 0, 12)
             layoutParams = lp
             setOnClickListener { onClick() }
         }
 
-        fun botonSecundario(texto: String, colorTexto: String = "#E4E4E7", onClick: () -> Unit) = Button(this).apply {
+        fun botonSecundario(texto: String, colorTexto: String = "#E2E8F0", onClick: () -> Unit) = Button(this).apply {
             text = texto
             isAllCaps = false
             textSize = 13f
             setTypeface(null, Typeface.BOLD)
-            background = fondo("#18181B", "#27272A", 24f, 2)
+            background = fondo("#1E293B", "#334155", 22f, 2)
             setTextColor(Color.parseColor(colorTexto))
-            setPadding(24, 26, 24, 26)
+            setPadding(24, 24, 24, 24)
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -164,32 +177,32 @@ class MainActivity : AppCompatActivity() {
             text = texto
             isChecked = activo
             textSize = 14f
-            setTextColor(Color.parseColor("#E4E4E7"))
-            setPadding(0, 8, 0, 18)
+            setTextColor(Color.parseColor("#E2E8F0"))
+            setPadding(0, 8, 0, 16)
             setOnCheckedChangeListener { _, isChecked -> onChange(isChecked) }
         }
 
-        // ==================== ENCABEZADO ====================
+        // ==================== ENCABEZADO PAYVOICE ====================
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, 0, 0, 32)
+            setPadding(0, 0, 0, 28)
         }
         header.addView(TextView(this).apply {
-            text = "AlDía Conector."
-            textSize = 26f
+            text = "PayVoice"
+            textSize = 28f
             setTypeface(null, Typeface.BOLD)
             setTextColor(Color.WHITE)
         })
         header.addView(TextView(this).apply {
-            text = "Sincroniza tus notificaciones bancarias en segundos."
+            text = "Escucha cada transferencia real en tu caja al instante."
             textSize = 13f
-            setTextColor(Color.parseColor("#A1A1AA"))
-            setPadding(0, 6, 0, 18)
+            setTextColor(Color.parseColor("#94A3B8"))
+            setPadding(0, 6, 0, 16)
         })
         badgeGlobal = TextView(this).apply {
             textSize = 12f
             setTypeface(null, Typeface.BOLD)
-            setPadding(28, 14, 28, 14)
+            setPadding(26, 12, 26, 12)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -198,22 +211,10 @@ class MainActivity : AppCompatActivity() {
         header.addView(badgeGlobal)
         root.addView(header)
 
-        // ==================== PASO 1: PERMISO DE ANDROID ====================
-        val cardPermiso = tarjeta()
-        cardPermiso.addView(etiquetaPaso("PASO 1 DE 2"))
-        cardPermiso.addView(tituloTarjeta("Permiso de lectura"))
-        txtPermisoEstado = descripcion("Activa este permiso para que la app detecte tus notificaciones bancarias incluso con la pantalla apagada.")
-        cardPermiso.addView(txtPermisoEstado)
-        btnPermiso = botonSecundario("Activar permiso en Android") {
-            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-        }
-        cardPermiso.addView(btnPermiso)
-        root.addView(cardPermiso)
-
-        // ==================== SELECTOR DE APP (TABS) ====================
+        // ==================== SELECTOR DE MODO (DUEÑO VS CAJA) ====================
         val tabBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = fondo("#0E0E12", "#1F1F24", 28f)
+            background = fondo("#111827", "#1F2937", 26f)
             setPadding(10, 10, 10, 10)
             val lp = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -223,8 +224,8 @@ class MainActivity : AppCompatActivity() {
             layoutParams = lp
         }
 
-        val tabAlDia = TextView(this).apply {
-            text = "AlDía (Gastos)"
+        val tabDueno = TextView(this).apply {
+            text = "Modo Dueño"
             gravity = Gravity.CENTER
             textSize = 13f
             setTypeface(null, Typeface.BOLD)
@@ -232,8 +233,8 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
 
-        val tabPagos = TextView(this).apply {
-            text = "Alerta de Pagos"
+        val tabCaja = TextView(this).apply {
+            text = "Modo Caja (Voz)"
             gravity = Gravity.CENTER
             textSize = 13f
             setTypeface(null, Typeface.BOLD)
@@ -241,89 +242,108 @@ class MainActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
 
-        tabBar.addView(tabAlDia)
-        tabBar.addView(tabPagos)
+        tabBar.addView(tabDueno)
+        tabBar.addView(tabCaja)
         root.addView(tabBar)
 
-        // ==================== CONTENEDOR: ALDÍA (M-06) ====================
-        val panelAlDia = tarjeta()
-        panelAlDia.addView(etiquetaPaso("PASO 2 DE 2"))
-        panelAlDia.addView(tituloTarjeta("Conectar con AlDía"))
-        panelAlDia.addView(descripcion("Abre AlDía en tu navegador, toca el botón \"Conectar\", copia tu código privado y pégalo aquí."))
-
-        val inputM06Token = campo("Pega aquí tu código privado", prefs.getString("m06_token", "") ?: "")
-        val swM06 = interruptor("Registro automático de gastos", prefs.getBoolean("m06_activo", false)) { checked ->
-            prefs.edit().putBoolean("m06_activo", checked).apply()
-            actualizarEstadoUI()
+        // ==================== PANEL 1: MODO DUEÑO (EMISOR) ====================
+        val panelDueno = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
         }
 
-        panelAlDia.addView(inputM06Token)
-        panelAlDia.addView(swM06)
-        panelAlDia.addView(botonPrimario("Guardar y activar") {
-            val tk = inputM06Token.text.toString().trim()
+        // Tarjeta de Permiso con Divulgación Obligatoria de Google Play
+        val cardPermiso = tarjeta()
+        cardPermiso.addView(etiquetaPaso("PASO 1 DE 3"))
+        cardPermiso.addView(tituloTarjeta("Permiso de notificaciones"))
+        txtPermisoEstado = descripcion("Necesario únicamente en el celular del dueño para detectar pagos entrantes con la pantalla apagada.")
+        cardPermiso.addView(txtPermisoEstado)
+        btnPermiso = botonSecundario("Activar permiso en Android") {
+            mostrarDivulgacionPrivacidad()
+        }
+        cardPermiso.addView(btnPermiso)
+        panelDueno.addView(cardPermiso)
+
+        // Tarjeta de Token del Comercio
+        val cardToken = tarjeta()
+        cardToken.addView(etiquetaPaso("PASO 2 DE 3"))
+        cardToken.addView(tituloTarjeta("Conectar tu negocio"))
+        cardToken.addView(descripcion("Pega el Token que recibiste al crear tu prueba gratis de 5 días / 50 pagos."))
+        val inputToken = campo("Token de tu comercio", prefs.getString("token", "") ?: "")
+        val swDueno = interruptor("Envío automático de pagos activo", prefs.getBoolean("modo_dueno_activo", false)) { checked ->
+            prefs.edit().putBoolean("modo_dueno_activo", checked).apply()
+            actualizarEstadoUI()
+        }
+        cardToken.addView(inputToken)
+        cardToken.addView(swDueno)
+        cardToken.addView(botonPrimario("Guardar y activar Modo Dueño") {
+            val tk = inputToken.text.toString().trim()
             if (tk.isEmpty()) {
-                Toast.makeText(this, "Pega primero tu código privado de AlDía", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Pega primero el Token de tu comercio", Toast.LENGTH_SHORT).show()
                 return@botonPrimario
             }
-            prefs.edit().putString("m06_token", tk).putBoolean("m06_activo", true).apply()
-            swM06.isChecked = true
+            prefs.edit().putString("token", tk).putBoolean("modo_dueno_activo", true).apply()
+            swDueno.isChecked = true
             actualizarEstadoUI()
-            Toast.makeText(this, "¡Listo! AlDía quedó conectado", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "¡Listo! Modo Dueño activado", Toast.LENGTH_SHORT).show()
         })
-        panelAlDia.addView(botonSecundario("Probar conexión ahora") {
-            val tk = inputM06Token.text.toString().trim()
-            if (tk.isEmpty()) {
-                Toast.makeText(this, "Primero guarda tu código privado", Toast.LENGTH_SHORT).show()
-                return@botonSecundario
-            }
-            enviarPruebaM06(tk)
+        cardToken.addView(botonSecundario("¿No tienes cuenta? Crear 5 días gratis →", "#22C55E") {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://vicsanheaven-ctrl.github.io/m07-alerta-pagos/registro.html")))
         })
-        root.addView(panelAlDia)
+        panelDueno.addView(cardToken)
 
-        // ==================== CONTENEDOR: ALERTA DE PAGOS (M-07) ====================
-        val panelPagos = LinearLayout(this).apply {
+        // Tarjeta de Selector de Bancos / Apps
+        val cardBancos = tarjeta()
+        cardBancos.addView(etiquetaPaso("PASO 3 DE 3"))
+        cardBancos.addView(tituloTarjeta("Apps bancarias autorizadas"))
+        cardBancos.addView(descripcion("PayVoice solo leerá notificaciones de las apps que dejes marcadas aquí."))
+
+        val swTodas = interruptor("Permitir cualquier app bancaria o billetera", prefs.getBoolean("leer_todas_apps", false)) { checked ->
+            prefs.edit().putBoolean("leer_todas_apps", checked).apply()
+        }
+        cardBancos.addView(swTodas)
+
+        val seleccionadas = prefs.getStringSet("apps_permitidas", emptySet()).orEmpty().toMutableSet()
+        bancosDisponibles.forEach { (nombre, pkg) ->
+            val cb = CheckBox(this).apply {
+                text = nombre
+                isChecked = seleccionadas.contains(pkg)
+                setTextColor(Color.parseColor("#E2E8F0"))
+                textSize = 14f
+                setPadding(12, 10, 12, 10)
+                setOnCheckedChangeListener { _, isChecked ->
+                    val actual = prefs.getStringSet("apps_permitidas", emptySet()).orEmpty().toMutableSet()
+                    if (isChecked) actual.add(pkg) else actual.remove(pkg)
+                    prefs.edit().putStringSet("apps_permitidas", actual).apply()
+                }
+            }
+            cardBancos.addView(cb)
+        }
+        panelDueno.addView(cardBancos)
+        root.addView(panelDueno)
+
+        // ==================== PANEL 2: MODO CAJA (RECEPTOR / VOZ) ====================
+        val panelCaja = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
         }
 
-        val cardDueno = tarjeta()
-        cardDueno.addView(etiquetaPaso("DUEÑO DEL NEGOCIO"))
-        cardDueno.addView(tituloTarjeta("Enviar pagos recibidos"))
-        cardDueno.addView(descripcion("Conecta este celular para anunciar cada transferencia en tu caja."))
-        val inputM07Token = campo("Código del comercio", prefs.getString("token", "") ?: "")
-        val swM07 = interruptor("Envío automático activo", prefs.getBoolean("modo_dueno_activo", false)) { checked ->
-            prefs.edit().putBoolean("modo_dueno_activo", checked).apply()
-            actualizarEstadoUI()
-        }
-        cardDueno.addView(inputM07Token)
-        cardDueno.addView(swM07)
-        cardDueno.addView(botonPrimario("Guardar Modo Dueño") {
-            val tk = inputM07Token.text.toString().trim()
-            if (tk.isEmpty()) {
-                Toast.makeText(this, "Pega el código del comercio", Toast.LENGTH_SHORT).show()
-                return@botonPrimario
-            }
-            prefs.edit().putString("token", tk).putBoolean("modo_dueno_activo", true).apply()
-            swM07.isChecked = true
-            actualizarEstadoUI()
-            Toast.makeText(this, "Modo Dueño activado", Toast.LENGTH_SHORT).show()
-        })
-        panelPagos.addView(cardDueno)
-
         val cardCajero = tarjeta()
-        cardCajero.addView(etiquetaPaso("CAJERO / ALTAVOZ"))
+        cardCajero.addView(etiquetaPaso("PUNTO DE VENTA / ALTAVOZ"))
         cardCajero.addView(tituloTarjeta("Anunciar pagos en voz alta"))
-        val inputSlug = campo("Código de tienda (ej: demo)", prefs.getString("slug", "") ?: "")
+        cardCajero.addView(descripcion("Ideal para el celular o tablet del mostrador. No requiere permisos bancarios."))
+        val inputSlug = campo("Código de tienda (ej: laplace)", prefs.getString("slug", "") ?: "")
         val inputPin = campo("PIN de caja", prefs.getString("pin", "") ?: "", true)
         val txtEstadoCajero = descripcion(if (MonitorService.activo) "● Escuchando pagos en voz alta" else "Estado: Detenido")
+
         cardCajero.addView(inputSlug)
         cardCajero.addView(inputPin)
         cardCajero.addView(txtEstadoCajero)
+
         cardCajero.addView(botonPrimario("Activar voz en caja") {
             val slug = inputSlug.text.toString().trim().lowercase()
             val pin = inputPin.text.toString().trim()
             if (slug.isEmpty() || pin.isEmpty()) {
-                Toast.makeText(this, "Ingresa código de tienda y PIN", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Ingresa el código de tienda y el PIN", Toast.LENGTH_SHORT).show()
                 return@botonPrimario
             }
             prefs.edit().putString("slug", slug).putString("pin", pin).apply()
@@ -331,95 +351,53 @@ class MainActivity : AppCompatActivity() {
             txtEstadoCajero.text = "● Escuchando pagos en voz alta"
             Toast.makeText(this, "Voz activada. Ya puedes bloquear la pantalla.", Toast.LENGTH_LONG).show()
         })
+
+        cardCajero.addView(botonSecundario("Abrir Monitor Visual en pantalla") {
+            val slug = inputSlug.text.toString().trim().lowercase()
+            val url = if (slug.isNotEmpty()) {
+                "https://vicsanheaven-ctrl.github.io/m07-alerta-pagos/?tienda=$slug"
+            } else {
+                "https://vicsanheaven-ctrl.github.io/m07-alerta-pagos/"
+            }
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        })
+
         cardCajero.addView(botonSecundario("Detener voz", "#F87171") {
             stopService(Intent(this, MonitorService::class.java))
             txtEstadoCajero.text = "Estado: Detenido"
             Toast.makeText(this, "Monitor detenido", Toast.LENGTH_SHORT).show()
         })
-        panelPagos.addView(cardCajero)
-        root.addView(panelPagos)
 
-        fun seleccionarTab(esAlDia: Boolean) {
-            panelAlDia.visibility = if (esAlDia) View.VISIBLE else View.GONE
-            panelPagos.visibility = if (esAlDia) View.GONE else View.VISIBLE
+        panelCaja.addView(cardCajero)
+        root.addView(panelCaja)
 
-            tabAlDia.background = if (esAlDia) fondo("#10B981", "#10B981", 22f, 0) else null
-            tabAlDia.setTextColor(if (esAlDia) Color.parseColor("#050507") else Color.parseColor("#A1A1AA"))
-
-            tabPagos.background = if (!esAlDia) fondo("#10B981", "#10B981", 22f, 0) else null
-            tabPagos.setTextColor(if (!esAlDia) Color.parseColor("#050507") else Color.parseColor("#A1A1AA"))
-        }
-
-        tabAlDia.setOnClickListener { seleccionarTab(true) }
-        tabPagos.setOnClickListener { seleccionarTab(false) }
-        seleccionarTab(true)
-
-        // ==================== OPCIONES AVANZADAS (OCULTAS POR DEFECTO) ====================
-        val panelAvanzado = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-        }
-
-        val btnToggleAvanzado = TextView(this).apply {
-            text = "Opciones avanzadas ▾"
-            textSize = 13f
+        // ==================== ENLACE POLÍTICA DE PRIVACIDAD ====================
+        val txtPrivacidad = TextView(this).apply {
+            text = "Ver Política de Privacidad de PayVoice"
+            textSize = 12f
             gravity = Gravity.CENTER
-            setTextColor(Color.parseColor("#71717A"))
-            setPadding(16, 20, 16, 24)
+            setTextColor(Color.parseColor("#64748B"))
+            setPadding(16, 12, 16, 20)
             setOnClickListener {
-                val abrir = panelAvanzado.visibility == View.GONE
-                panelAvanzado.visibility = if (abrir) View.VISIBLE else View.GONE
-                text = if (abrir) "Ocultar opciones avanzadas ▴" else "Opciones avanzadas ▾"
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://vicsanheaven-ctrl.github.io/m07-alerta-pagos/privacidad.html")))
             }
         }
-        root.addView(btnToggleAvanzado)
+        root.addView(txtPrivacidad)
 
-        val cardAvanzado = tarjeta()
-        cardAvanzado.addView(etiquetaPaso("CONFIGURACIÓN TÉCNICA"))
-        cardAvanzado.addView(tituloTarjeta("Filtro y Webhook Universal"))
-        cardAvanzado.addView(
-            interruptor("Filtrar solo bancos, billeteras y SMS", prefs.getBoolean("solo_bancos", true)) { checked ->
-                prefs.edit().putBoolean("solo_bancos", checked).apply()
-            }
-        )
-        val inputCustomUrl = campo("URL destino personalizada (https://...)", prefs.getString("custom_url", "") ?: "")
-        val inputCustomToken = campo("Token opcional", prefs.getString("custom_token", "") ?: "")
-        val swCustom = interruptor("Activar webhook personalizado", prefs.getBoolean("custom_activo", false)) { checked ->
-            prefs.edit().putBoolean("custom_activo", checked).apply()
+        fun seleccionarTab(esDueno: Boolean) {
+            panelDueno.visibility = if (esDueno) View.VISIBLE else View.GONE
+            panelCaja.visibility = if (esDueno) View.GONE else View.VISIBLE
+
+            tabDueno.background = if (esDueno) fondo("#10B981", "#10B981", 20f, 0) else null
+            tabDueno.setTextColor(if (esDueno) Color.parseColor("#052E16") else Color.parseColor("#94A3B8"))
+
+            tabCaja.background = if (!esDueno) fondo("#10B981", "#10B981", 20f, 0) else null
+            tabCaja.setTextColor(if (!esDueno) Color.parseColor("#052E16") else Color.parseColor("#94A3B8"))
         }
-        cardAvanzado.addView(inputCustomUrl)
-        cardAvanzado.addView(inputCustomToken)
-        cardAvanzado.addView(swCustom)
-        cardAvanzado.addView(botonSecundario("Guardar Webhook") {
-            prefs.edit()
-                .putString("custom_url", inputCustomUrl.text.toString().trim())
-                .putString("custom_token", inputCustomToken.text.toString().trim())
-                .apply()
-            Toast.makeText(this, "Webhook guardado", Toast.LENGTH_SHORT).show()
-        })
 
-        cardAvanzado.addView(TextView(this).apply {
-            text = "Actividad reciente"
-            textSize = 13f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            setPadding(0, 24, 0, 10)
-        })
-        txtLogs = TextView(this).apply {
-            textSize = 11f
-            setTextColor(Color.parseColor("#A1A1AA"))
-            typeface = Typeface.MONOSPACE
-            setPadding(0, 4, 0, 16)
-        }
-        cardAvanzado.addView(txtLogs)
-        cardAvanzado.addView(botonSecundario("Actualizar registro") { actualizarEstadoUI() })
-        cardAvanzado.addView(botonSecundario("Limpiar registro", "#A1A1AA") {
-            prefs.edit().remove("historial_logs").apply()
-            actualizarEstadoUI()
-        })
-
-        panelAvanzado.addView(cardAvanzado)
-        root.addView(panelAvanzado)
+        tabDueno.setOnClickListener { seleccionarTab(true) }
+        tabCaja.setOnClickListener { seleccionarTab(false) }
+        seleccionarTab(true)
 
         setContentView(scroll)
         actualizarEstadoUI()
@@ -428,6 +406,22 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         actualizarEstadoUI()
+    }
+
+    private fun mostrarDivulgacionPrivacidad() {
+        AlertDialog.Builder(this)
+            .setTitle("Uso de Acceso a Notificaciones")
+            .setMessage(
+                "PayVoice solicita permiso de Acceso a Notificaciones únicamente para leer el monto y remitente de las transferencias entrantes de las apps bancarias que tú selecciones, y anunciarlas en voz alta en tu caja.\n\n" +
+                "• Nunca pedimos claves ni accedemos a tu saldo.\n" +
+                "• Ignoramos chats, correos y notificaciones personales.\n" +
+                "• Los registros se eliminan automáticamente cada 48 horas."
+            )
+            .setPositiveButton("Entiendo y autorizo") { _, _ ->
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     private fun tienePermisoNotificaciones(): Boolean {
@@ -439,17 +433,16 @@ class MainActivity : AppCompatActivity() {
     private fun actualizarEstadoUI() {
         val permisoOk = tienePermisoNotificaciones()
         val prefs = getSharedPreferences("m07_prefs", MODE_PRIVATE)
-        val m06Ok = prefs.getBoolean("m06_activo", false) && !prefs.getString("m06_token", "").isNullOrBlank()
-        val m07Ok = prefs.getBoolean("modo_dueno_activo", false) && !prefs.getString("token", "").isNullOrBlank()
+        val duenoOk = prefs.getBoolean("modo_dueno_activo", false) && !prefs.getString("token", "").isNullOrBlank()
 
         val bgBadge = GradientDrawable().apply { cornerRadius = 50f }
-        if (permisoOk && (m06Ok || m07Ok)) {
-            badgeGlobal.text = "● Conectado y funcionando en segundo plano"
+        if (permisoOk && duenoOk) {
+            badgeGlobal.text = "● PayVoice activo en segundo plano"
             badgeGlobal.setTextColor(Color.parseColor("#34D399"))
             bgBadge.setColor(Color.parseColor("#064E3B"))
             bgBadge.setStroke(2, Color.parseColor("#10B981"))
         } else {
-            badgeGlobal.text = "● Completa los 2 pasos para activar"
+            badgeGlobal.text = "● Configura tu modo para comenzar"
             badgeGlobal.setTextColor(Color.parseColor("#FBBF24"))
             bgBadge.setColor(Color.parseColor("#451A03"))
             bgBadge.setStroke(2, Color.parseColor("#B45309"))
@@ -457,55 +450,13 @@ class MainActivity : AppCompatActivity() {
         badgeGlobal.background = bgBadge
 
         if (permisoOk) {
-            txtPermisoEstado.text = "✓ Permiso concedido. La app ya puede leer tus alertas bancarias en segundo plano."
+            txtPermisoEstado.text = "✓ Permiso activo. PayVoice ya puede detectar tus pagos con la pantalla apagada."
             txtPermisoEstado.setTextColor(Color.parseColor("#34D399"))
             btnPermiso.text = "Revisar permiso en Android"
         } else {
-            txtPermisoEstado.text = "Activa este permiso para detectar tus compras y transferencias incluso con la pantalla bloqueada."
-            txtPermisoEstado.setTextColor(Color.parseColor("#A1A1AA"))
+            txtPermisoEstado.text = "Activa este permiso para detectar pagos entrantes incluso con el celular bloqueado."
+            txtPermisoEstado.setTextColor(Color.parseColor("#94A3B8"))
             btnPermiso.text = "Activar permiso en Android"
-        }
-
-        val logs = prefs.getString("historial_logs", "") ?: ""
-        txtLogs.text = if (logs.isBlank()) "Sin envíos registrados todavía." else logs
-    }
-
-    private fun enviarPruebaM06(token: String) {
-        Toast.makeText(this, "Enviando compra de prueba...", Toast.LENGTH_SHORT).show()
-        testExecutor.execute {
-            try {
-                val payload = JSONObject()
-                    .put("token", token)
-                    .put("source", "sms")
-                    .put("sender", "Bancolombia")
-                    .put("body", "Bancolombia le informa Compra por \$12.500,00 en PRUEBA CELULAR ${System.currentTimeMillis() % 1000}.")
-                    .toString()
-
-                val req = Request.Builder()
-                    .url("${MonitorService.SUPABASE_URL}/functions/v1/m06-ingest")
-                    .addHeader("Content-Type", "application/json")
-                    .post(payload.toRequestBody("application/json".toMediaType()))
-                    .build()
-
-                testClient.newCall(req).execute().use { resp ->
-                    val ok = resp.isSuccessful
-                    //NotificacionListener.registrarLog(this, "Prueba AlDía", if (ok) "OK (${resp.code})" else "Error ${resp.code}")
-                    runOnUiThread {
-                        actualizarEstadoUI()
-                        Toast.makeText(
-                            this,
-                            if (ok) "¡Conexión exitosa! Revisa tu panel de AlDía" else "Error HTTP ${resp.code}",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }
-            } catch (e: Exception) {
-                //NotificacionListener.registrarLog(this, "Prueba AlDía", "Fallo red")
-                runOnUiThread {
-                    actualizarEstadoUI()
-                    Toast.makeText(this, "Sin conexión: ${e.message}", Toast.LENGTH_LONG).show()
-                }
-            }
         }
     }
 }
