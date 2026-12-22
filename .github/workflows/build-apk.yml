@@ -1,4 +1,4 @@
-name: Compilar APK Release
+name: Compilar AAB Play Store
 
 on:
   push:
@@ -26,19 +26,18 @@ jobs:
       - name: Decodificar llave de firma
         run: echo "${{ secrets.KEYSTORE_BASE64 }}" | tr -d ' \n\r' | base64 --decode > "${{ github.workspace }}/release.jks"
 
-      - name: Compilar APK Release
+      - name: Compilar AAB Release
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/release.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle assembleRelease
+        run: gradle bundleRelease
 
-      - name: Guardar APK descargable
+      - name: Guardar AAB para Play Store
         uses: actions/upload-artifact@v4
         with:
-          name: Nexo-Sync-Release-APK
+          name: PlayStore-Release-AAB
           path: |
-            app/build/outputs/apk/**/*.apk
-            **/build/outputs/apk/**/*.apk
+            app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
