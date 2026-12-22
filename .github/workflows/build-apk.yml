@@ -33,6 +33,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle bundleRelease
+        run: ./gradlew bundleRelease assembleRelease
 
       - name: Guardar AAB para Play Store
         uses: actions/upload-artifact@v4
@@ -41,3 +42,6 @@ jobs:
           path: |
             app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
+          path: |
+  app/build/outputs/bundle/release/app-release.aab
+  app/build/outputs/apk/release/app-release.apk
