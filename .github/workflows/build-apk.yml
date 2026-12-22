@@ -26,22 +26,19 @@ jobs:
       - name: Decodificar llave de firma
         run: echo "${{ secrets.KEYSTORE_BASE64 }}" | tr -d ' \n\r' | base64 --decode > "${{ github.workspace }}/release.jks"
 
-      - name: Compilar AAB Release
+      - name: Compilar AAB y APK Release
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/release.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle bundleRelease
-        run: ./gradlew bundleRelease assembleRelease
+        run: gradle bundleRelease assembleRelease
 
-      - name: Guardar AAB para Play Store
+      - name: Guardar AAB y APK para Play Store
         uses: actions/upload-artifact@v4
         with:
           name: PlayStore-Release-AAB
           path: |
             app/build/outputs/bundle/release/*.aab
+            app/build/outputs/apk/release/*.apk
           if-no-files-found: error
-          path: |
-  app/build/outputs/bundle/release/app-release.aab
-  app/build/outputs/apk/release/app-release.apk
