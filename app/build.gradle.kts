@@ -5,13 +5,13 @@ plugins {
 
 android {
     namespace = "com.heartraders.m07"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.vicsantech.payvoice"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 1
+        targetSdk = 36
+        versionCode = 2
         versionName = "1.0.0"
     }
 
